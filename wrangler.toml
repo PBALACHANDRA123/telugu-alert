@@ -1,0 +1,12 @@
+name = "telugu-alert"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Free plan: Workers + D1. No paid services.
+[[d1_databases]]
+binding = "DB"
+database_name = "telugu-alert"
+database_id = "06af08ca-9334-4b7c-a000-3070071c08eb"
+
+[triggers]
+crons = ["0 */6 * * *"]
