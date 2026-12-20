@@ -85,8 +85,7 @@ header .wrap{padding-bottom:0;display:flex;align-items:baseline;justify-content:
 .hero h1{font-size:19px;line-height:1.45;margin:0 0 6px;font-weight:700}
 .hero p{margin:0;color:var(--muted);font-size:14.5px}
 .filters{margin:14px 0 6px}
-.frow{display:flex;gap:8px;overflow-x:auto;padding:4px 0;scrollbar-width:none}
-.frow::-webkit-scrollbar{display:none}
+.frow{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0}
 .chip{flex:0 0 auto;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 14px;font-size:14.5px;font-family:inherit;white-space:nowrap}
 .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 15px 13px;margin:12px 0}
@@ -363,6 +362,15 @@ async function renderAdmin(env, session, url) {
 }
 
 function renderLogin(env) {
+  if (env.GOOGLE_LOGIN_ENABLED !== 'true') {
+    const body = `
+    <div style="padding:40px 0 10px">
+      <h1 style="font-size:19px">అడ్మిన్ లాగిన్</h1>
+      <div class="note">Google లాగిన్ ఇంకా ఆన్ లో లేదు. ఈ యాప్ అడ్రస్‌ను Google OAuth క్లయింట్‌లో ఆథరైజ్ చేసిన తర్వాతే లాగిన్ పని చేస్తుంది. అప్పటివరకు నోటిఫికేషన్లు మార్చాలంటే <code>seed.sql</code> లో చేర్చి మళ్లీ డిప్లాయ్ చేయాలి.</div>
+      <p class="src"><a href="/">← మొదటి పేజీ</a></p>
+    </div>`;
+    return page({ title: 'అడ్మిన్ — తెలుగు అలర్ట్', body });
+  }
   const body = `
   <div style="padding:40px 0 10px;text-align:center">
     <h1 style="font-size:19px">అడ్మిన్ లాగిన్</h1>
