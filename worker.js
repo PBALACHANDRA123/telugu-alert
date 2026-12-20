@@ -137,6 +137,7 @@ header .wrap{padding-bottom:0;display:flex;align-items:baseline;justify-content:
 .posts b{font-weight:700}
 .btn{display:inline-block;background:var(--ink);color:#fff;border-radius:10px;padding:11px 16px;font-size:15px;font-weight:600;border:0;font-family:inherit}
 .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.amend a{color:#9a3412}
 .share{display:inline-flex;align-items:center;gap:7px;background:#128c7e;color:#fff;border-radius:10px;padding:9px 14px;font-size:14.5px;font-weight:600;margin-top:9px}
 .share svg{width:16px;height:16px;fill:currentColor}
 .closing{background:#fff;border:1px solid #f3d9c9;border-radius:14px;padding:13px 15px 7px;margin:16px 0 4px}
@@ -217,6 +218,7 @@ function card(n, opts = {}) {
     <span class="cd ${cd.cls}">${esc(cd.text)}</span>
   </div>
   <p class="src">మూలం: <a href="${esc(n.source_url)}" rel="nofollow noopener" target="_blank">${esc(n.source_name)}</a> · ధృవీకరణ ${esc(dateEn(n.verified_on))}</p>
+  ${n.amendment_url ? `<p class="src amend">సవరణ: <a href="${esc(n.amendment_url)}" rel="nofollow noopener" target="_blank">${esc(n.amendment_label || 'అధికారిక సవరణ')}</a></p>` : ''}
   <a class="share" href="${esc(waShareHref(n))}" target="_blank" rel="noopener" aria-label="వాట్సప్‌లో పంపండి">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.5 15.2L2 22l4.9-1.4A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-2.9.8.8-2.8-.2-.3A8 8 0 1 1 12 20zm4.5-5.9c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.1-.2 0-.4.1-.5l.4-.5c.1-.2.1-.3 0-.5l-.7-1.6c-.2-.4-.4-.4-.5-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.4-.6 1.6-1.2.2-.6.2-1.1.1-1.2-.1-.1-.2-.2-.4-.3z"/></svg>
     వాట్సప్‌లో పంపండి
@@ -419,6 +421,7 @@ async function renderDetail(env, id) {
     <div class="sect"><h3>ఫీజు, పత్రాలు</h3><p>${esc(n.line3_te)}</p></div>
     <div class="sect"><h3>అధికారిక మూలం</h3>
       <p><a href="${esc(n.source_url)}" rel="nofollow noopener" target="_blank">${esc(n.source_name)}</a></p>
+      ${n.amendment_url ? `<p><a href="${esc(n.amendment_url)}" rel="nofollow noopener" target="_blank">${esc(n.amendment_label || 'అధికారిక సవరణ')}</a></p>` : ''}
       <p class="src">చివరిగా ధృవీకరించిన తేదీ: ${esc(dateEn(n.verified_on))}. దరఖాస్తు చేసే ముందు అధికారిక నోటిఫికేషన్ చదవండి.</p>
     </div>
     <div class="row">
@@ -494,6 +497,8 @@ async function renderAdmin(env, session, url) {
     </div>
     <label>అధికారిక మూలం పేరు</label><input name="source_name" required value="${esc(v.source_name || '')}" placeholder="SLPRB AP">
     <label>అధికారిక లింక్</label><input name="source_url" type="url" required value="${esc(v.source_url || '')}" placeholder="https://...">
+    <label>సవరణ లింక్ (ఉంటే)</label><input name="amendment_url" type="url" value="${esc(v.amendment_url || '')}" placeholder="https://...">
+    <label>సవరణ వివరణ</label><input name="amendment_label" value="${esc(v.amendment_label || '')}" placeholder="16.12.2026 సవరణ — ...">
     <label>ధృవీకరించిన తేదీ</label><input name="verified_on" type="date" value="${esc(v.verified_on || new Date().toISOString().slice(0, 10))}">
     <div class="row"><button class="btn" type="submit">సేవ్ చేయండి</button>${editing ? `<a class="btn ghost" href="/admin">రద్దు</a>` : ''}</div>
   </form>`;
@@ -823,17 +828,19 @@ self.addEventListener('fetch', (e) => {
         get('line1_te'), get('line2_te'), get('line3_te'),
         get('deadline') || null, get('status') || 'open', get('notice_no') || null,
         get('source_name'), get('source_url'), get('verified_on') || new Date().toISOString().slice(0, 10),
+        get('amendment_url') || null, get('amendment_label') || null,
       ];
       const origId = get('orig_id') || id;
       if (origId !== id) await env.DB.prepare('DELETE FROM notifications WHERE id = ?').bind(origId).run();
       await env.DB.prepare(`INSERT INTO notifications
-        (id,title_te,org,category,state,posts,line1_te,line2_te,line3_te,deadline,status,notice_no,source_name,source_url,verified_on,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
+        (id,title_te,org,category,state,posts,line1_te,line2_te,line3_te,deadline,status,notice_no,source_name,source_url,verified_on,amendment_url,amendment_label,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
         ON CONFLICT(id) DO UPDATE SET
           title_te=excluded.title_te, org=excluded.org, category=excluded.category, state=excluded.state,
           posts=excluded.posts, line1_te=excluded.line1_te, line2_te=excluded.line2_te, line3_te=excluded.line3_te,
           deadline=excluded.deadline, status=excluded.status, notice_no=excluded.notice_no,
           source_name=excluded.source_name, source_url=excluded.source_url, verified_on=excluded.verified_on,
+          amendment_url=excluded.amendment_url, amendment_label=excluded.amendment_label,
           updated_at=datetime('now')`).bind(id, ...vals).run();
       const p = pingIndexNow(env, [`${BASE_URL}/`, `${BASE_URL}/n/${id}`]);
       if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p;
