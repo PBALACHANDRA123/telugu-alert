@@ -769,19 +769,6 @@ self.addEventListener('fetch', (e) => {
       return new Response('', { status: 302, headers: { location: '/', 'set-cookie': 'ta_sess=; Path=/; Max-Age=0' } });
     }
 
-    // Bearer-key login: /admin?k=<key> sets a signed session cookie and redirects to a clean /admin.
-    if (path === '/admin' && (url.searchParams.has('k') || url.searchParams.has('key'))) {
-      const supplied = url.searchParams.get('k') || url.searchParams.get('key');
-      if (await keyMatches(env, supplied)) {
-        const cookie = await makeSession(env, env.ALLOWED_EMAIL);
-        return new Response('', {
-          status: 302,
-          headers: { location: '/admin', 'set-cookie': sessionCookie(cookie), 'referrer-policy': 'no-referrer' },
-        });
-      }
-      return new Response('invalid key', { status: 401, headers: { 'referrer-policy': 'no-referrer' } });
-    }
-
     if (path === '/admin/key' && request.method === 'POST') {
       let supplied = '';
       const ct = request.headers.get('content-type') || '';
