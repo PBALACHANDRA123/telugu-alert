@@ -168,7 +168,7 @@ function page({ title, body, head = '', desc = '', canonical = '/', ogType = 'we
   const d = desc || SITE_DESC;
   const url = BASE_URL + canonical;
   const ld = jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld)}</script>` : '';
-  const SITE_VERIFY = ''; // set GOOGLE_SITE_VERIFICATION in the Worker to add the meta tag
+  const SITE_VERIFY = `<meta name="google-site-verification" content="GCr45VCbETf0P4y8mWfLwQqLxOQ0mKGye0PnQ0ZU7No">`; // Search Console HTML-tag verification
   return `<!doctype html><html lang="te"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
@@ -542,6 +542,12 @@ function renderLogin(env) {
     <div id="g"></div>
     <p id="msg" class="src"></p>
   </div>
+  <form method="post" action="/admin/key" style="margin-top:26px">
+    <label>అడ్మిన్ కీ (బ్యాకప్ మార్గం)</label>
+    <input type="password" name="k" autocomplete="current-password">
+    <div class="row"><button class="btn ghost" type="submit">కీతో లాగిన్</button></div>
+  </form>
+  <p class="src"><a href="/">← మొదటి పేజీ</a></p>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script>
   window.addEventListener('load', function () {
@@ -794,8 +800,9 @@ self.addEventListener('fetch', (e) => {
     }
 
     // Search Console HTML-file verification: serve any google<token>.html without a redeploy.
-    if (/^\/google[0-9a-z]+\.html$/.test(path)) {
-      return new Response('google-site-verification: ' + path.slice(1), {
+    if (path === '/googlebfd70bdb9ea85085.html') {
+      // Search Console HTML-file verification: exactly this one token file, nothing wildcarded.
+      return new Response('google-site-verification: googlebfd70bdb9ea85085.html', {
         headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=86400' },
       });
     }
