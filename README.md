@@ -1,10 +1,12 @@
 # తెలుగు అలర్ట్ — Telugu Alert
 
+[Live app](https://telugu-alert.pbalachandra002.workers.dev/) · [Code](https://github.com/PBALACHANDRA123/telugu-alert)
+
+![The live feed: a countdown for this week's closing notifications, then the AP police constable notification with its fee, dates and verified source](docs/screenshots/home.png)
+
 Verified Andhra Pradesh, Telangana and central government **job, exam, result and
 scholarship** notifications, in Telugu, with a deadline countdown and a reminder
 channel that needs no signup.
-
-Live: <https://telugu-alert.pbalachandra002.workers.dev>
 
 ## Why it exists
 
