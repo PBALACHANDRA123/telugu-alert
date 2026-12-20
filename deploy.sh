@@ -36,10 +36,13 @@ SESSION_SECRET=$(cat "$SECRET_FILE")
 
 META=$(jq -nc --arg db "$DBID" --arg cid "${GOOGLE_CLIENT_ID:-477614136986-t0tuerfti7ftenj21l6e7m6r9bhv7p91.apps.googleusercontent.com}" \
   --arg email "${ALLOWED_EMAIL:-pbalachandra002@gmail.com}" --arg s "$SESSION_SECRET" \
+  --arg enabled "${GOOGLE_LOGIN_ENABLED:-false}" --arg tg "${TELEGRAM_CHAT_ID:-}" \
   '{main_module:"worker.js",compatibility_date:"2026-12-01",bindings:[
      {type:"d1",name:"DB",id:$db},
      {type:"plain_text",name:"GOOGLE_CLIENT_ID",text:$cid},
      {type:"plain_text",name:"ALLOWED_EMAIL",text:$email},
+     {type:"plain_text",name:"GOOGLE_LOGIN_ENABLED",text:($enabled)},
+     {type:"plain_text",name:"TELEGRAM_CHAT_ID",text:($tg)},
      {type:"secret_text",name:"SESSION_SECRET",text:$s}]}')
 
 echo "== upload worker"
