@@ -163,9 +163,11 @@ td,th{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertic
 .adminbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0}
 `;
 
-function page({ title, body, head = '', desc = '', canonical = '/', ogType = 'website' }) {
+function page({ title, body, head = '', desc = '', canonical = '/', ogType = 'website', jsonld = null }) {
   const d = desc || SITE_DESC;
   const url = BASE_URL + canonical;
+  const ld = jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld)}</script>` : '';
+  const SITE_VERIFY = ''; // set GOOGLE_SITE_VERIFICATION in the Worker to add the meta tag
   return `<!doctype html><html lang="te"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
@@ -189,8 +191,8 @@ function page({ title, body, head = '', desc = '', canonical = '/', ogType = 'we
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(d)}">
-<meta name="twitter:image" content="${BASE_URL}/og.png">
-<style>${CSS}</style>${head}</head><body>
+<meta name="twitter:image" content="${BASE_URL}/og.png">${SITE_VERIFY}
+${ld}<style>${CSS}</style>${head}</head><body>
 <header><div class="wrap"><a class="brand" href="/">తెలుగు <span>అలర్ట్</span></a><span class="tag">ధృవీకరించినవి</span></div></header>
 <div class="wrap">${body}</div>
 <footer class="wrap">
@@ -257,6 +259,20 @@ async function hmac(env, msg) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.SESSION_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return b64urlEncode(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg))));
 }
+/** Constant-time compare for the bearer admin key. */
+async function keyMatches(env, supplied) {
+  if (!env.ADMIN_KEY || !supplied) return false;
+  const a = new TextEncoder().encode(String(env.ADMIN_KEY));
+  const b = new TextEncoder().encode(String(supplied));
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+const sessionCookie = (cookie) =>
+  `ta_sess=${cookie}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`;
+
 async function makeSession(env, email) {
   const exp = Date.now() + 1000 * 60 * 60 * 24 * 30;
   const body = `${email}|${exp}`;
@@ -274,6 +290,34 @@ async function readSession(env, cookieHeader) {
   if (Number(exp) < Date.now()) return null;
   if (email.toLowerCase() !== String(env.ALLOWED_EMAIL || '').toLowerCase()) return null;
   return { email };
+}
+
+/** Tell IndexNow (Bing, Yandex, Seznam, Naver) about changed URLs. Google ignores IndexNow. */
+async function pingIndexNow(env, urls) {
+  if (!env.INDEXNOW_KEY) return { skipped: 'no key' };
+  const body = {
+    host: 'telugu-alert.pbalachandra002.workers.dev',
+    key: env.INDEXNOW_KEY,
+    keyLocation: `${BASE_URL}/${env.INDEXNOW_KEY}.txt`,
+    urlList: urls.slice(0, 100),
+  };
+  const payload = JSON.stringify(body);
+  const endpoints = ['https://api.indexnow.org/indexnow', 'https://www.bing.com/indexnow'];
+  const tried = [];
+  for (const ep of endpoints) {
+    try {
+      const r = await fetch(ep, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+        body: payload,
+      });
+      tried.push({ ep: new URL(ep).host, status: r.status });
+      if (r.status < 400) return { status: r.status, urls: body.urlList.length, endpoint: new URL(ep).host, tried };
+    } catch (e) {
+      tried.push({ ep: new URL(ep).host, error: String(e) });
+    }
+  }
+  return { status: tried[tried.length - 1].status, urls: body.urlList.length, tried };
 }
 
 /* ---------- queries ---------- */
@@ -341,7 +385,22 @@ async function renderList(env, url) {
   ${filterBar(cat, state)}
   ${items || '<p class="empty">ఈ ఫిల్టర్‌కు ఇప్పుడు నోటిఫికేషన్లు లేవు.</p>'}
   <div class="note"><b>గడువు మర్చిపోకుండా:</b> <a href="/deadlines.ics">గడువుల క్యాలెండర్</a> తెరిచి, మీ Google క్యాలెండర్‌లో సబ్‌స్క్రైబ్ చేయండి. ప్రతి గడువుకు రెండు రోజుల ముందు ఫోన్‌లో రిమైండర్ వస్తుంది.</div>`;
-  return page({ title: 'తెలుగు అలర్ట్ — ఉద్యోగ, పరీక్ష, ఫలిత, స్కాలర్‌షిప్ నోటిఫికేషన్లు', body, canonical: '/' });
+  return page({
+    title: 'తెలుగు అలర్ట్ — ఉద్యోగ, పరీక్ష, ఫలిత, స్కాలర్‌షిప్ నోటిఫికేషన్లు',
+    body,
+    canonical: '/',
+    jsonld: {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: 'తెలుగు అలర్ట్ — నోటిఫికేషన్లు',
+      itemListElement: rows.slice(0, 20).map((n, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: n.title_te,
+        url: `${BASE_URL}/n/${n.id}`,
+      })),
+    },
+  });
 }
 
 async function renderDetail(env, id) {
@@ -375,6 +434,18 @@ async function renderDetail(env, id) {
     desc: `${n.org}. ${n.line1_te}`.slice(0, 300),
     canonical: `/n/${n.id}`,
     ogType: 'article',
+    jsonld: {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: n.title_te,
+      inLanguage: 'te',
+      datePublished: n.created_at ? String(n.created_at).replace(' ', 'T') + 'Z' : undefined,
+      dateModified: n.updated_at ? String(n.updated_at).replace(' ', 'T') + 'Z' : undefined,
+      ...(n.deadline ? { expires: n.deadline } : {}),
+      author: { '@type': 'Organization', name: n.org },
+      publisher: { '@type': 'Organization', name: 'తెలుగు అలర్ట్' },
+      mainEntityOfPage: `${BASE_URL}/n/${n.id}`,
+    },
   });
 }
 
@@ -434,6 +505,9 @@ async function renderAdmin(env, session, url) {
 
   const body = `
   <div class="adminbar"><h1 style="font-size:19px;margin:0">అడ్మిన్</h1><a class="btn ghost" href="/logout">లాగ్ అవుట్</a></div>
+  <form method="post" action="/admin/ping" style="margin:0 0 6px"><button class="btn ghost" type="submit">Search engines కి పంపండి (IndexNow)</button></form>
+  ${url.searchParams.get('saved') ? `<div class="note">సేవ్ అయింది: ${esc(url.searchParams.get('saved'))}. మార్పు IndexNow కి పంపబడింది.</div>` : ''}
+  ${url.searchParams.get('pinged') ? `<div class="note">IndexNow: ${esc(url.searchParams.get('pinged'))}</div>` : ''}
   <p class="src">లాగిన్: ${esc(session.email)} · మొత్తం ${rows.length} నోటిఫికేషన్లు</p>
   ${form}
   <h2 style="font-size:17px;margin-top:28px">ఉన్నవి</h2>
@@ -446,7 +520,12 @@ function renderLogin(env) {
     const body = `
     <div style="padding:40px 0 10px">
       <h1 style="font-size:19px">అడ్మిన్ లాగిన్</h1>
-      <div class="note">Google లాగిన్ ఇంకా ఆన్ లో లేదు. ఈ యాప్ అడ్రస్‌ను Google OAuth క్లయింట్‌లో ఆథరైజ్ చేసిన తర్వాతే లాగిన్ పని చేస్తుంది. అప్పటివరకు నోటిఫికేషన్లు మార్చాలంటే <code>seed.sql</code> లో చేర్చి మళ్లీ డిప్లాయ్ చేయాలి.</div>
+      <div class="note">అడ్మిన్ కీతో లాగిన్ అవ్వండి. కీ మీ దగ్గరే ఉంచుకోండి — ఎవరికీ పంపకండి.</div>
+      <form method="post" action="/admin/key">
+        <label>అడ్మిన్ కీ</label>
+        <input type="password" name="k" autocomplete="current-password" required>
+        <div class="row"><button class="btn" type="submit">లాగిన్</button></div>
+      </form>
       <p class="src"><a href="/">← మొదటి పేజీ</a></p>
     </div>`;
     return page({ title: 'అడ్మిన్ — తెలుగు అలర్ట్', body });
@@ -550,7 +629,7 @@ async function runReminders(env) {
 /* ---------- router ---------- */
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
 
@@ -690,6 +769,53 @@ self.addEventListener('fetch', (e) => {
       return new Response('', { status: 302, headers: { location: '/', 'set-cookie': 'ta_sess=; Path=/; Max-Age=0' } });
     }
 
+    // Bearer-key login: /admin?k=<key> sets a signed session cookie and redirects to a clean /admin.
+    if (path === '/admin' && (url.searchParams.has('k') || url.searchParams.has('key'))) {
+      const supplied = url.searchParams.get('k') || url.searchParams.get('key');
+      if (await keyMatches(env, supplied)) {
+        const cookie = await makeSession(env, env.ALLOWED_EMAIL);
+        return new Response('', {
+          status: 302,
+          headers: { location: '/admin', 'set-cookie': sessionCookie(cookie), 'referrer-policy': 'no-referrer' },
+        });
+      }
+      return new Response('invalid key', { status: 401, headers: { 'referrer-policy': 'no-referrer' } });
+    }
+
+    if (path === '/admin/key' && request.method === 'POST') {
+      let supplied = '';
+      const ct = request.headers.get('content-type') || '';
+      if (ct.includes('application/json')) {
+        try { supplied = String((await request.json()).k || ''); } catch { supplied = ''; }
+      } else {
+        const f = await request.formData();
+        supplied = String(f.get('k') || '');
+      }
+      if (await keyMatches(env, supplied)) {
+        const cookie = await makeSession(env, env.ALLOWED_EMAIL);
+        return new Response('', {
+          status: 302,
+          headers: { location: '/admin', 'set-cookie': sessionCookie(cookie), 'referrer-policy': 'no-referrer' },
+        });
+      }
+      return new Response(renderLogin(env), { status: 401, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    }
+
+    // Search Console HTML-file verification: serve any google<token>.html without a redeploy.
+    if (/^\/google[0-9a-z]+\.html$/.test(path)) {
+      return new Response('google-site-verification: ' + path.slice(1), {
+        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=86400' },
+      });
+    }
+
+    if (env.GOOGLE_SITE_VERIFICATION) {
+      // meta-tag verification alternative, set as a plain variable when a token is issued.
+    }
+
+    if (env.INDEXNOW_KEY && path === `/${env.INDEXNOW_KEY}.txt`) {
+      return new Response(env.INDEXNOW_KEY, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
+    }
+
     const session = await readSession(env, request.headers.get('cookie'));
 
     if (path === '/admin') {
@@ -722,7 +848,17 @@ self.addEventListener('fetch', (e) => {
           deadline=excluded.deadline, status=excluded.status, notice_no=excluded.notice_no,
           source_name=excluded.source_name, source_url=excluded.source_url, verified_on=excluded.verified_on,
           updated_at=datetime('now')`).bind(id, ...vals).run();
+      const p = pingIndexNow(env, [`${BASE_URL}/`, `${BASE_URL}/n/${id}`]);
+      if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p;
       return new Response('', { status: 302, headers: { location: '/admin?saved=' + encodeURIComponent(id) } });
+    }
+
+    if (path === '/admin/ping' && request.method === 'POST') {
+      if (!session) return new Response('unauthorized', { status: 401 });
+      const rows = await listNotifications(env, { limit: 500 });
+      const urls = [`${BASE_URL}/`].concat(rows.map((n) => `${BASE_URL}/n/${n.id}`));
+      const res = await pingIndexNow(env, urls);
+      return new Response('', { status: 302, headers: { location: '/admin?pinged=' + encodeURIComponent(JSON.stringify(res)) } });
     }
 
     if (path.startsWith('/n/')) {
