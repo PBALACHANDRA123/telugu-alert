@@ -64,9 +64,12 @@ const deadlineLabel = (n) => (n.category === 'exam' ? 'పరీక్ష తే
 
 function daysLeft(iso) {
   if (!iso) return null;
-  const end = Date.parse(iso + 'T23:59:59+05:30');
-  if (Number.isNaN(end)) return null;
-  return Math.floor((end - Date.now()) / 86400000);
+  // Compare calendar dates in IST. A deadline stays current until the next midnight.
+  const dayMs = 86_400_000;
+  const deadline = Date.parse(iso + 'T00:00:00Z');
+  if (Number.isNaN(deadline)) return null;
+  const todayIST = Math.floor((Date.now() + 330 * 60_000) / dayMs);
+  return deadline / dayMs - todayIST;
 }
 function countdownTe(iso) {
   const n = daysLeft(iso);

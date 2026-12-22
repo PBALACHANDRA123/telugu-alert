@@ -1,0 +1,20 @@
+name: Notice correction
+description: Report a wrong date, translation or source link · నోటిఫికేషన్‌లో పొరపాటు తెలపండి
+title: "[Notice] "
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Leave out personal details, logins and application numbers. వ్యక్తిగత వివరాలు రాయవద్దు.
+  - type: input
+    id: notice
+    attributes:
+      label: Telugu Alert notice URL
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: What needs to change? · ఏం సరిచేయాలి?
+      description: Include the original text or date, the correction and the official notice URL if available.
+    validations:
+      required: true

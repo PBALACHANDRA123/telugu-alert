@@ -1,24 +1,18 @@
 # తెలుగు అలర్ట్ — Telugu Alert
 
-[Live app](https://telugu-alert.pbalachandra002.workers.dev/) · [Code](https://github.com/PBALACHANDRA123/telugu-alert)
+[Browse Telugu notices](https://telugu-alert.pbalachandra002.workers.dev/) · [Run history](https://github.com/PBALACHANDRA123/telugu-alert/actions) · [Report a correction](https://github.com/PBALACHANDRA123/telugu-alert/issues/new?template=notice.yml)
 
 ![The live feed: a countdown for this week's closing notifications, then the AP police constable notification with its fee, dates and verified source](docs/screenshots/feed.png)
 
-Verified Andhra Pradesh, Telangana and central government **job, exam, result and
-scholarship** notifications, in Telugu, with a deadline countdown and a reminder
-channel that needs no signup.
+తెలుగులో ఉద్యోగాలు, పరీక్షలు, ఫలితాలు, స్కాలర్‌షిప్‌ల వివరాలు చూడండి. దరఖాస్తు చేసే ముందు అధికారిక నోటిఫికేషన్‌లో తేదీ, అర్హతలు సరిచూసుకోండి.
 
-## Why it exists
+Telugu Alert puts eligibility, deadlines, fees and source links on one page. Readers can filter notices by region or category and subscribe to a calendar without creating an account. Check the linked official notice before applying. An alert can change after the recorded review date.
 
-Aggregator sites are stale, duplicated and full of dead links. Every notification
-here is opened on the official source first, then written in Telugu in three lines:
+## Test locally
 
-1. ఎవరు దరఖాస్తు చేయవచ్చు — who can apply
-2. చివరి తేదీ — the last date
-3. ఫీజు, పత్రాలు — fee and documents
+With Node 24, run `node --test worker.test.mjs` from the repository root. No package install or cloud credentials are needed.
 
-The official link and the date it was verified sit on every card and detail page.
-Nothing is added that has not been checked.
+The [tests](worker.test.mjs) run the public Worker routes against a temporary in-memory SQLite database built from [schema.sql](schema.sql). Synthetic notices cover the feed, calendar, source links, manifest icons and the change of day in India. For example, an application due on January 31 still shows “ఈరోజే చివరి రోజు” at 23:59:59.999 IST. The tests never contact real users or issue reminders. Official notices require editorial review.
 
 ## Stack (free plan only)
 
@@ -55,8 +49,7 @@ Secrets: `SESSION_SECRET` is generated once into `.session_secret` (gitignored);
 ## Adding a notification
 
 Use `/admin` (Telugu form, no deploy needed) or append a row to `seed.sql` and
-re-run `deploy.sh`. Re-running never wipes admin edits: `schema.sql` is idempotent
-and the seed only replaces rows with the same id.
+re-run `deploy.sh`. The schema is idempotent. Reapplying the seed replaces matching IDs, including manual edits to those rows.
 
 ## Reminders
 
